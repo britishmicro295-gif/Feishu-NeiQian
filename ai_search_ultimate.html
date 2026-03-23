@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 搜索深度拆解 — 终极版</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141416;
+    --surface2: #1c1c20;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8e6e0;
+    --text2: #8a8880;
+    --text3: #5a5856;
+    --accent: #c8a96e;
+    --accent2: #7b9cce;
+    --red: #c96060;
+    --green: #5a9e7a;
+    --purple: #9b82c8;
+    --teal: #5aabb0;
+    --mono: 'JetBrains Mono', monospace;
+    --serif: 'Noto Serif SC', serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.8;
+    min-height: 100vh;
+  }
+
+  /* Layout */
+  .layout { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 32px 0;
+  }
+
+  .sidebar-logo {
+    padding: 0 20px 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+
+  .sidebar-logo .label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text3);
+    text-transform: uppercase;
+    font-family: var(--mono);
+    margin-bottom: 4px;
+  }
+
+  .sidebar-logo .title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.4;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all .15s;
+    border-left: 2px solid transparent;
+    font-size: 13px;
+    color: var(--text2);
+    font-family: var(--mono);
+  }
+
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { border-left-color: var(--accent); color: var(--accent); background: rgba(200,169,110,0.06); }
+
+  .nav-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+
+  /* Main content */
+  .main { flex: 1; overflow-x: hidden; }
+
+  .section { display: none; padding: 48px 52px; max-width: 860px; }
+  .section.active { display: block; }
+
+  /* Section header */
+  .sec-header {
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sec-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .sec-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+    margin-bottom: 10px;
+  }
+
+  .sec-desc {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.7;
+  }
+
+  /* Content blocks */
+  h2 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 36px 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  h2::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 18px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text2);
+    margin: 24px 0 10px;
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+
+  p { color: var(--text2); font-size: 14px; line-height: 1.8; margin-bottom: 12px; }
+
+  strong { color: var(--text); font-weight: 600; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .card-body {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.75;
+  }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 16px 0; }
+
+  /* Accent cards */
+  .card-accent-red { border-left: 3px solid var(--red); }
+  .card-accent-green { border-left: 3px solid var(--green); }
+  .card-accent-blue { border-left: 3px solid var(--accent2); }
+  .card-accent-purple { border-left: 3px solid var(--purple); }
+  .card-accent-teal { border-left: 3px solid var(--teal); }
+  .card-accent-gold { border-left: 3px solid var(--accent); }
+
+  /* Code block */
+  .code-block {
+    background: #0a0a0c;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.7;
+    margin: 12px 0;
+    white-space: pre-wrap;
+  }
+
+  .code-block .cm { color: var(--text3); }
+  .code-block .ck { color: var(--accent2); }
+  .code-block .cv { color: var(--accent); }
+  .code-block .cs { color: var(--green); }
+  .code-block .cx { color: var(--red); }
+
+  /* Bar chart */
+  .bar-chart { margin: 16px 0; }
+  .bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .bar-label { width: 120px; font-size: 12px; color: var(--text2); font-family: var(--mono); text-align: right; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 22px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; }
+  .bar-val { font-size: 11px; font-family: var(--mono); font-weight: 500; }
+
+  /* Flow diagram */
+  .flow { display: flex; align-items: center; gap: 0; margin: 16px 0; flex-wrap: wrap; }
+  .flow-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text);
+    text-align: center;
+    min-width: 90px;
+  }
+  .flow-box.highlight { border-color: var(--accent); color: var(--accent); background: rgba(200,169,110,0.07); }
+  .flow-box.danger { border-color: var(--red); color: var(--red); background: rgba(201,96,96,0.07); }
+  .flow-box.good { border-color: var(--green); color: var(--green); background: rgba(90,158,122,0.07); }
+  .flow-arrow { color: var(--text3); font-size: 16px; padding: 0 6px; }
+
+  /* Tags */
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-family: var(--mono);
+    margin-right: 4px;
+    margin-bottom: 4px;
+  }
+  .tag-red { background: rgba(201,96,96,0.15); color: var(--red); }
+  .tag-green { background: rgba(90,158,122,0.15); color: var(--green); }
+  .tag-blue { background: rgba(123,156,206,0.15); color: var(--accent2); }
+  .tag-gold { background: rgba(200,169,110,0.15); color: var(--accent); }
+  .tag-purple { background: rgba(155,130,200,0.15); color: var(--purple); }
+  .tag-teal { background: rgba(90,171,176,0.15); color: var(--teal); }
+
+  /* Insight box */
+  .insight {
+    background: rgba(200,169,110,0.06);
+    border: 1px solid rgba(200,169,110,0.2);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin: 16px 0;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+  }
+
+  .insight .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  /* Compare table */
+  .compare-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+  .compare-table th {
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--surface2);
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+  .compare-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table td:first-child { color: var(--text); font-weight: 500; }
+
+  /* Strategy steps */
+  .strategy { margin-bottom: 28px; }
+  .strategy-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .strategy-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .strategy-title { font-size: 16px; font-weight: 600; color: var(--text); }
+  .strategy-sub { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  /* Metric chips */
+  .metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .metric {
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text2);
+  }
+  .metric span { color: var(--accent); }
+
+  /* Timeline */
+  .timeline { position: relative; padding-left: 28px; margin: 16px 0; }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--border2);
+  }
+  .tl-item { position: relative; margin-bottom: 20px; }
+  .tl-dot {
+    position: absolute;
+    left: -24px;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .tl-dot.dim { background: var(--text3); }
+  .tl-time { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 4px; }
+  .tl-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .tl-body { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* Mobile */
+  @media (max-width: 700px) {
+    .sidebar { display: none; }
+    .section { padding: 28px 20px; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="label">Deep Dive</div>
+    <div class="title">AI 搜索<br>全景拆解</div>
+  </div>
+
+  <div class="nav-item active" onclick="show('s1',this)">
+    <div class="nav-num">1</div>问题发现
+  </div>
+  <div class="nav-item" onclick="show('s2',this)">
+    <div class="nav-num">2</div>归因分析
+  </div>
+  <div class="nav-item" onclick="show('s3',this)">
+    <div class="nav-num">3</div>架构拆解
+  </div>
+  <div class="nav-item" onclick="show('s4',this)">
+    <div class="nav-num">4</div>PM 产品策略
+  </div>
+  <div class="nav-item" onclick="show('s5',this)">
+    <div class="nav-num">5</div>未来趋势
+  </div>
+</nav>
+
+<!-- Main -->
+<main class="main">
+
+<!-- ═══════════════ S1: 问题发现 ═══════════════ -->
+<div id="s1" class="section active">
+  <div class="sec-header">
+    <div class="sec-tag">01 · Problem Discovery</div>
+    <div class="sec-title">问题发现：同一个词，两个世界</div>
+    <div class="sec-desc">从一张真实截图出发，揭示传统搜索与 AI 搜索在处理同一个查询时产生截然不同结果的核心现象。</div>
+  </div>
+
+  <h2>案例还原</h2>
+  <p>用户在 Bing 同一产品下，分别用传统搜索和 AI 搜索模式输入同一个词 <strong>"Sayso"</strong>，得到了两个完全不同的结果：</p>
+
+  <div class="grid-2">
+    <div class="card card-accent-green">
+      <div class="card-title">🔵 传统 Bing 搜索</div>
+      <div class="card-body">
+        首屏第一条：<strong>SaySo — Mac 与 Windows AI 语音助手</strong>，官网 sayso.cn / sayso.ai<br><br>
+        用户点进去，直接到了产品官网。<strong>一步命中。</strong>
+      </div>
+    </div>
+    <div class="card card-accent-red">
+      <div class="card-title">🤖 Bing AI 搜索</div>
+      <div class="card-body">
+        生成了一篇关于 <strong>Doja Cat 歌曲《Say So》</strong> 的长文总结，提及 Lisa、周深翻唱，并分析音乐风格。<br><br>
+        用户想找软件工具，拿到的是乐评。<strong>完全错误。</strong>
+      </div>
+    </div>
+  </div>
+
+  <h2>为什么这个案例值得深入研究</h2>
+  <p>这不是一个偶发的 bug，而是一个<strong>系统性的结构矛盾</strong>在单一案例里的完整呈现。它同时暴露了三个层次的问题：</p>
+
+  <div class="card card-accent-gold">
+    <div class="card-body">
+      <strong>现象层：</strong>同一产品、同一词、同一用户——结果天壤之别<br>
+      <strong>机制层：</strong>两套引擎对"意图"有根本不同的判断逻辑<br>
+      <strong>产品层：</strong>AI 搜索在特定场景下体验比传统搜索更差，用户路径反而更长
+    </div>
+  </div>
+
+  <h2>核心矛盾定义</h2>
+  <p>用一句话定义这个问题，后续所有分析围绕它展开：</p>
+
+  <div class="insight">
+    <div class="label">Core Problem</div>
+    AI 搜索把一个需要<strong>实时行为信号</strong>才能正确判断的<strong>导航意图</strong>，用一个在训练时就已经被流行文化内容<strong>统计压制固化</strong>的概率分布来回答了。结果是：方向从入口就错了，后续生成再精准也是精准的失败。
+  </div>
+
+  <h2>用户搜索意图的三种类型</h2>
+  <p>理解这个问题，首先需要理解搜索意图分类——这是整个分析的基础概念：</p>
+
+  <div class="grid-3">
+    <div class="card card-accent-blue">
+      <div class="card-title">导航意图 Navigational</div>
+      <div class="card-body">目标明确，要去某个特定入口。<br><br>例："Sayso"（找软件官网）、"淘宝"、"GitHub"<br><br><span class="tag tag-gold">本案例的真实意图</span></div>
+    </div>
+    <div class="card card-accent-purple">
+      <div class="card-title">信息意图 Informational</div>
+      <div class="card-body">获取知识、解答问题。<br><br>例："Sayso 是什么歌"、"量子计算原理"、"Python 怎么学"<br><br><span class="tag tag-red">AI 搜索误判为此</span></div>
+    </div>
+    <div class="card card-accent-teal">
+      <div class="card-title">交易意图 Transactional</div>
+      <div class="card-body">有购买或深度决策意向。<br><br>例："Sayso 价格"、"MacBook Pro 评测"、"最好用的语音工具"</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ S2: 归因分析 ═══════════════ -->
+<div id="s2" class="section">
+  <div class="sec-header">
+    <div class="sec-tag">02 · Root Cause Analysis</div>
+    <div class="sec-title">归因分析：两套系统的基因差异</div>
+    <div class="sec-desc">从传统搜索的信号机制，到 LLM 的训练数据分布，逐层解剖"为什么会发生这个错误"。</div>
+  </div>
+
+  <h2>传统搜索为什么答对了</h2>
+  <p>传统搜索引擎的本质是一个<strong>持续运行的民主投票系统</strong>。它的排序结果不是某天算好固定下来的，而是被全网用户的实时行为<strong>每时每刻修正</strong>的。</p>
+
+  <h3>三类核心排序信号</h3>
+
+  <div class="grid-3">
+    <div class="card card-accent-blue">
+      <div class="card-title">权威信号 Authority</div>
+      <div class="card-body">
+        <strong>外链 Backlinks</strong>：其他网站引用你 = 信任票<br>
+        <strong>域名权重 DA</strong>：历史积累，无法短期伪造<br>
+        <strong>E-E-A-T</strong>：经验·专业·权威·可信度
+      </div>
+    </div>
+    <div class="card card-accent-teal">
+      <div class="card-title">行为信号 Behavioral</div>
+      <div class="card-body">
+        <strong>点击率 CTR</strong>：用户选择你 = 实时投票<br>
+        <strong>停留时长 Dwell Time</strong>：停留长 = 答对了<br>
+        <strong>Pogo-sticking</strong>：立即返回 = 答错了，降权
+      </div>
+    </div>
+    <div class="card card-accent-purple">
+      <div class="card-title">内容信号 Content</div>
+      <div class="card-body">
+        <strong>语义覆盖 TF-IDF</strong>：词频与语义相关度<br>
+        <strong>时效性 Freshness</strong>：热点期内容加权<br>
+        <strong>Core Web Vitals</strong>：速度·布局稳定性
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <div class="label">为什么 SaySo 软件排第一</div>
+    因为搜"Sayso"然后点进软件官网停留的用户，每天都在向搜索引擎投票说"这就是正确答案"。行为信号是实时的、有自我修正能力的。这是民主系统的优雅之处——多数用户的真实需求会自动浮出水面。
+  </div>
+
+  <hr class="divider">
+
+  <h2>AI 搜索为什么答错了：三层归因</h2>
+
+  <h3>第一层：训练数据的数量级压制</h3>
+  <p>LLM 训练时处理的是万亿级 token。"Say So" 这个词在互联网上的内容分布极度不均衡：</p>
+
+  <div class="bar-chart">
+    <div class="bar-row">
+      <div class="bar-label">Doja Cat 歌曲生态</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:96%;background:rgba(201,96,96,0.5);">
+          <span class="bar-val" style="color:var(--red)">数十亿次传播</span>
+        </div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label">YouTube/TikTok评论</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:75%;background:rgba(201,96,96,0.35);">
+          <span class="bar-val" style="color:var(--red)">数亿条</span>
+        </div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label">歌词/乐评网站</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:52%;background:rgba(201,96,96,0.25);">
+          <span class="bar-val" style="color:var(--red)">数千万页面</span>
+        </div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label">英语短语释义</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:28%;background:rgba(200,169,110,0.3);">
+          <span class="bar-val" style="color:var(--accent)">数千万</span>
+        </div>
+      </div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label">SaySo AI 软件</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:3%;background:rgba(90,158,122,0.5);">
+        </div>
+      </div>
+      <span style="font-size:12px;color:var(--green);margin-left:8px">仅数万页面</span>
+    </div>
+  </div>
+
+  <p>这个比例差距在训练时直接压缩进了模型参数。<strong>LLM 不是在"思考"，它是在"复现训练数据的统计分布"</strong>。数字就是命运。</p>
+
+  <h3>第二层：知识冻结，没有实时修正机制</h3>
+  <div class="card card-accent-red">
+    <div class="card-body">
+      传统搜索的排序每天都在被用户行为修正。而 LLM 的参数在<strong>训练截止日之后永久冻结</strong>——没有任何机制让"今天有100个用户搜 Sayso 然后点了软件官网"这件事影响到模型的判断。SaySo 软件的站长每天在积累 SEO，但这些信号永远进不了已冻结的模型。
+    </div>
+  </div>
+
+  <h3>第三层：过度自信，没有"不确定"的表达机制</h3>
+  <div class="card card-accent-red">
+    <div class="card-body">
+      LLM 的训练目标是"生成最流畅的回答"，而不是"在不确定时承认模糊"。这导致它在面对多义词时，倾向于选择统计上最安全的路径（音乐），然后用极高的置信心输出一篇完整的总结——这篇总结越完整，用户越难质疑它，体验破坏越严重。
+    </div>
+  </div>
+
+  <div class="insight">
+    <div class="label">归因总结</div>
+    根本矛盾是：<strong>导航意图需要实时行为信号来判断</strong>，而 AI 搜索用<strong>训练时冻结的统计概率</strong>来判断。SaySo 软件在 Google/Bing SEO 战场上每天投票，但在 LLM 的训练语料战场上，从一开始就被数十亿条 Doja Cat 内容压制了，这场竞争根本没有开始就结束了。
+  </div>
+
+</div>
+
+<!-- ═══════════════ S3: 架构拆解 ═══════════════ -->
+<div id="s3" class="section">
+  <div class="sec-header">
+    <div class="sec-tag">03 · Architecture Breakdown</div>
+    <div class="sec-title">架构拆解：精确区分三种技术机制</div>
+    <div class="sec-desc">传统搜索、RAG、Function Calling 是三个不同的东西，经常被混用。这里给出精确边界。</div>
+  </div>
+
+  <h2>传统搜索的技术架构</h2>
+
+  <div class="flow">
+    <div class="flow-box">网页爬虫<br><span style="font-size:10px;color:var(--text3)">持续抓取</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box">倒排索引<br><span style="font-size:10px;color:var(--text3)">关键词→文档映射</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box">综合排序<br><span style="font-size:10px;color:var(--text3)">200+信号加权</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box good">返回链接列表<br><span style="font-size:10px;">用户自行判断</span></div>
+    <div class="flow-arrow">↩</div>
+    <div class="flow-box highlight">行为反馈<br><span style="font-size:10px;color:var(--text3)">CTR/停留/跳出</span></div>
+  </div>
+
+  <p>关键特征：有闭环反馈。用户行为实时修正排序权重。这是一个<strong>活的、自我修正的系统</strong>。</p>
+
+  <hr class="divider">
+
+  <h2>RAG vs Function Calling：精确边界</h2>
+  <p>这是本次讨论最重要的概念纠正。两者经常被混用，但本质不同：</p>
+
+  <table class="compare-table">
+    <tr>
+      <th>维度</th>
+      <th>RAG（检索增强生成）</th>
+      <th>Function Calling / Tool Use</th>
+    </tr>
+    <tr>
+      <td>谁决定检索</td>
+      <td>系统强制触发，LLM 不参与决策</td>
+      <td>LLM 自主判断"我需要用工具"后调用</td>
+    </tr>
+    <tr>
+      <td>数据来源</td>
+      <td>离线向量数据库（预先切片、向量化、存库）</td>
+      <td>实时外部工具（Search API、MCP、数据库等）</td>
+    </tr>
+    <tr>
+      <td>实时性</td>
+      <td>取决于向量库更新频率（通常小时~天级）</td>
+      <td>实时，调用即获取当前数据</td>
+    </tr>
+    <tr>
+      <td>典型场景</td>
+      <td>企业内部知识库问答、文档检索</td>
+      <td>联网搜索、天气、日历、数据库查询</td>
+    </tr>
+    <tr>
+      <td>MCP 是什么</td>
+      <td>—</td>
+      <td>MCP 是 Function Calling 的一种标准化协议，本质是 Tool Use</td>
+    </tr>
+  </table>
+
+  <div class="insight">
+    <div class="label">两者的共性</div>
+    RAG 和 Function Calling 都在做同一件事：把 LLM <strong>参数之外的信息，临时塞进 context window</strong>，扩展它"当下知道的内容"。区别只在于：谁发起检索、数据来自哪里、实时还是离线。
+  </div>
+
+  <h2>Perplexity 的真实架构</h2>
+  <p>Perplexity 不是"实时RAG"——它是 RAG 与 Function Calling 的并行组合：</p>
+
+  <div class="flow" style="flex-wrap:wrap;gap:8px;">
+    <div class="flow-box" style="min-width:100px;">用户输入<br>"Sayso"</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box highlight" style="min-width:120px;">LLM 理解意图<br><span style="font-size:10px;color:var(--red)">⚠ 此处已误判</span></div>
+    <div class="flow-arrow">→</div>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div class="flow-box" style="font-size:11px;">向量库召回 (RAG)<br>沉淀知识</div>
+      <div class="flow-box" style="font-size:11px;">Search Tool 调用 (FC)<br>实时抓取网页</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box" style="min-width:110px;">合并入<br>Context Window</div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-box danger">生成关于<br>歌曲的答案</div>
+  </div>
+
+  <div class="card card-accent-red" style="margin-top:16px;">
+    <div class="card-title">MCP / Function Calling 解决不了意图误判</div>
+    <div class="card-body">
+      LLM <strong>先</strong>用"歌曲"的先验判断了意图，<strong>再</strong>调用 Search Tool 去搜歌曲信息。MCP 让它搜到了更新、更准确的歌曲资料——但这个方向从入口就错了。<br><br>
+      这是<strong>在错误的方向上跑得更快</strong>，不是进步，是更精确的失败。
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <h2>两套系统的本质差异对比</h2>
+
+  <table class="compare-table">
+    <tr>
+      <th>维度</th>
+      <th>传统搜索</th>
+      <th>AI 搜索</th>
+    </tr>
+    <tr>
+      <td>意图判断机制</td>
+      <td>用户行为投票（实时）</td>
+      <td>训练语料概率分布（冻结）</td>
+    </tr>
+    <tr>
+      <td>错误修正能力</td>
+      <td>有，实时反馈循环</td>
+      <td>无，需等待模型重训</td>
+    </tr>
+    <tr>
+      <td>多义词处理</td>
+      <td>呈现多条不同类别结果，让用户选</td>
+      <td>选择统计概率最高的解释，武断输出</td>
+    </tr>
+    <tr>
+      <td>结果形态</td>
+      <td>多条链接，去中心化，保留用户探索权</td>
+      <td>单一聚合答案，高度集中，剥夺探索权</td>
+    </tr>
+    <tr>
+      <td>产品角色</td>
+      <td>"图书管理员"：告诉你书在哪一排</td>
+      <td>"研究助理"：替你读完并写总结</td>
+    </tr>
+    <tr>
+      <td>导航意图表现</td>
+      <td>优秀，行为信号直接决定排名</td>
+      <td>差，训练偏见无法实时校正</td>
+    </tr>
+    <tr>
+      <td>复杂信息意图</td>
+      <td>差，用户要自己打开十几个页面</td>
+      <td>优秀，LLM 聚合推理直接给答案</td>
+    </tr>
+  </table>
+
+</div>
+
+<!-- ═══════════════ S4: PM 产品策略 ═══════════════ -->
+<div id="s4" class="section">
+  <div class="sec-header">
+    <div class="sec-tag">04 · Product Strategy</div>
+    <div class="sec-title">PM 产品策略：四条有优先级的解法</div>
+    <div class="sec-desc">以 AI 搜索产品的 PM 视角，给出系统性的产品策略，每条策略都包含具体的产品设计和技术改造方向。</div>
+  </div>
+
+  <!-- Strategy 1 -->
+  <div class="strategy">
+    <div class="strategy-header">
+      <div class="strategy-num">1</div>
+      <div>
+        <div class="strategy-title">前置意图路由器（Intent Router）</div>
+        <div class="strategy-sub">架构层解法 · 第一优先级 · 治本</div>
+      </div>
+    </div>
+
+    <div class="card card-accent-gold">
+      <div class="card-title">核心思路</div>
+      <div class="card-body">现在的架构是：用户输入 → LLM 理解意图 → 生成答案。LLM 的训练偏见在第一步就污染了判断。解法是在 LLM <strong>之前</strong>加一个轻量分类器，先判断意图类型，再决定走哪条处理路径。LLM 的偏见永远没有机会发挥作用。</div>
+    </div>
+
+    <h3>技术实现方案</h3>
+    <div class="code-block"><span class="cm">// 意图路由器 — 在 LLM 之前执行，目标 &lt;50ms</span>
+
+<span class="ck">function</span> <span class="cv">intentRouter</span>(query, userContext) {
+  <span class="cm">// 输入信号 1：Query 形态特征</span>
+  <span class="cm">// 单词 query、品牌词形态 → 可能是导航</span>
+  <span class="cm">// 疑问句、"什么是" → 可能是信息</span>
+  <span class="cm">// "价格"、"下载"、"购买" → 可能是交易</span>
+
+  <span class="cm">// 输入信号 2：历史搜索日志点击分布</span>
+  <span class="cm">// "Sayso" 这个词，过去点击软件官网 vs 歌曲页面的比例</span>
+  <span class="cm">// 这是真实意图分布的最强信号</span>
+
+  <span class="cm">// 输入信号 3：用户上下文</span>
+  <span class="cm">// 该用户过去 30 天搜过"语音转文字"、"AI 语音工具"</span>
+  <span class="cm">// → 大幅提高导航意图权重</span>
+
+  <span class="ck">const</span> confidence = <span class="cv">classify</span>(query, clickLog, userContext);
+
+  <span class="ck">if</span> (confidence.navigational > <span class="cv">0.7</span>) {
+    <span class="cs">→ 穿透到传统索引，首屏给链接，AI 摘要降级为辅助</span>
+  } <span class="ck">else if</span> (confidence.informational > <span class="cv">0.7</span>) {
+    <span class="cs">→ 走 LLM + RAG + FC 全套，生成聚合答案</span>
+  } <span class="ck">else</span> {
+    <span class="cx">→ 置信度 &lt;0.7，进入策略二：消歧 UI</span>
+  }
+}</div>
+
+    <h3>技术侧需要做什么</h3>
+    <div class="grid-2">
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">轻量分类模型训练</div>
+        <div class="card-body">用历史搜索日志（query + 最终点击类型）作为标注数据，训练一个小型分类器（不需要大模型）。参数量 &lt;1亿，推理延迟目标 &lt;30ms。</div>
+      </div>
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">搜索日志分析基建</div>
+        <div class="card-body">建立 query 级别的点击分布统计表：每个词被点击软件/歌曲/词典/新闻的历史比例。这是分类器最强的特征输入。</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">核心指标 <span>导航意图首屏命中率</span></div>
+      <div class="metric">目标 <span>~40% → 85%+</span></div>
+      <div class="metric">判断标准 <span>点击后未返回重搜</span></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Strategy 2 -->
+  <div class="strategy">
+    <div class="strategy-header">
+      <div class="strategy-num">2</div>
+      <div>
+        <div class="strategy-title">多义词消歧 UI</div>
+        <div class="strategy-sub">体验层解法 · 意图路由置信度低时触发 · 成本极低</div>
+      </div>
+    </div>
+
+    <div class="card card-accent-blue">
+      <div class="card-title">核心思路</div>
+      <div class="card-body">当意图分类器置信度低于阈值，产品不应该武断选一个解释，而是把这个决定以<strong>极低交互成本</strong>还给用户。规则：消歧的交互成本必须低于用户重新打一段 query 的成本，否则用户会直接关掉去 Google。</div>
+    </div>
+
+    <h3>具体交互设计</h3>
+    <div class="card" style="background:var(--surface2);">
+      <div class="card-body" style="font-size:13px;line-height:2;">
+        <span style="color:var(--text3)">搜索结果页顶部出现消歧条：</span><br><br>
+        「您在寻找：
+        <span style="background:rgba(200,169,110,0.15);color:var(--accent);padding:3px 12px;border-radius:12px;border:1px solid rgba(200,169,110,0.3);margin:0 4px;cursor:pointer;">SaySo AI 语音助手</span>
+        还是
+        <span style="background:var(--surface);color:var(--text2);padding:3px 12px;border-radius:12px;border:1px solid var(--border);margin:0 4px;cursor:pointer;">Say So 音乐作品</span>
+        ？」<br><br>
+        <span style="color:var(--text3)">• 默认高亮：意图路由器概率最高的选项（非强制）</span><br>
+        <span style="color:var(--text3)">• 一次点击：立即刷新整个结果页，无需重新输入</span><br>
+        <span style="color:var(--text3)">• 记忆：下次该用户搜同词，直接采用上次选择</span>
+      </div>
+    </div>
+
+    <h3>设计原则</h3>
+    <div class="grid-2">
+      <div class="card card-accent-green">
+        <div class="card-title">这样做：Chips 点选</div>
+        <div class="card-body">1次点击完成意图确认。低摩擦，用户可接受。</div>
+      </div>
+      <div class="card card-accent-red">
+        <div class="card-title">不这样做：追问输入框</div>
+        <div class="card-body">用户需要打字。高摩擦，大概率直接关掉。</div>
+      </div>
+    </div>
+
+    <div class="insight">
+      <div class="label">参考案例</div>
+      Google 的 "Did you mean..." 解决的是<strong>拼写歧义</strong>。这个策略要解决的是<strong>语义歧义</strong>——这是 AI 搜索可以做得比 Google 更好的地方，因为 AI 有能力理解多义词背后的不同语义空间。
+    </div>
+
+    <div class="metrics">
+      <div class="metric">核心指标 <span>Chips 点击率</span></div>
+      <div class="metric">核心指标 <span>消歧后重搜率</span></div>
+      <div class="metric">目标 <span>消歧后重搜率 &lt;5%</span></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Strategy 3 -->
+  <div class="strategy">
+    <div class="strategy-header">
+      <div class="strategy-num">3</div>
+      <div>
+        <div class="strategy-title">用户行为信号实时反哺意图模型</div>
+        <div class="strategy-sub">飞轮层解法 · 让 AI 搜索也有自我修正能力</div>
+      </div>
+    </div>
+
+    <div class="card card-accent-purple">
+      <div class="card-title">核心思路</div>
+      <div class="card-body">AI 搜索最大的劣势是"冻结"。这条策略目标是：把用户在产品里的真实行为，变成意图分类器<strong>持续学习的信号</strong>，让 AI 搜索也具备传统搜索那种动态自修正能力。注意：这里反哺的是<strong>意图分类器</strong>，不是 LLM 本身（LLM 重训成本太高，不适合实时）。</div>
+    </div>
+
+    <h3>三类反哺信号设计</h3>
+    <div class="card card-accent-red" style="margin-bottom:10px;">
+      <div class="card-title">强信号（立即记录）</div>
+      <div class="card-body">用户看到 AI 答案后<strong>修改了 query</strong>（如加了"AI软件"），或点击了"重新搜索"。这是明确的意图误判信号。直接写入该词的意图分类规则。</div>
+    </div>
+    <div class="card card-accent-gold" style="margin-bottom:10px;">
+      <div class="card-title">中信号（结合其他信号判断）</div>
+      <div class="card-body">用户在 AI 答案页<strong>停留 &lt;5 秒</strong>后返回。可能答错了，需结合 query 类型和其他行为综合判断，不单独使用。</div>
+    </div>
+    <div class="card card-accent-blue">
+      <div class="card-title">弱信号（统计累积）</div>
+      <div class="card-body">用户点击了 AI 答案里<strong>某类结果</strong>（如点了软件链接而非歌曲链接）。间接表达真实意图偏好，需大量积累才有统计显著性。</div>
+    </div>
+
+    <h3>技术侧三阶段落地</h3>
+    <div class="code-block"><span class="cm">// 阶段一：规则引擎（立即生效，数天内上线）</span>
+<span class="ck">if</span> (queryReformulationCount[<span class="cs">"sayso"</span>] > threshold) {
+  intentWeights[<span class="cs">"sayso"</span>].navigational += <span class="cv">0.1</span>;
+}
+<span class="cm">// 不需要重训大模型，响应快，适合快速迭代</span>
+
+<span class="cm">// 阶段二：分类器微调（数周，稳定积累后）</span>
+<span class="cm">// 用真实行为信号对意图分类器做 fine-tuning</span>
+<span class="cm">// 提升长尾 query 的意图判断准确率</span>
+
+<span class="cm">// 阶段三：大模型训练数据（季度级，长期）</span>
+<span class="cm">// 高质量行为信号进入下一轮 LLM 训练语料</span>
+<span class="cm">// 逐步修正 LLM 本身的先验分布偏见</span></div>
+
+    <div class="metrics">
+      <div class="metric">核心指标 <span>高频 query 误判率周趋势</span></div>
+      <div class="metric">验证方式 <span>有/无反哺 A/B 对照</span></div>
+      <div class="metric">目标 <span>误判率每周持续下降</span></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- Strategy 4 -->
+  <div class="strategy">
+    <div class="strategy-header">
+      <div class="strategy-num">4</div>
+      <div>
+        <div class="strategy-title">结果容错机制</div>
+        <div class="strategy-sub">兜底层解法 · 永远需要 · 让错误代价最小化</div>
+      </div>
+    </div>
+
+    <div class="card card-accent-teal">
+      <div class="card-title">核心思路</div>
+      <div class="card-body">误判永远不可能清零。传统搜索的容错靠"呈现多条结果让用户自己选"。AI 搜索生成单一答案，<strong>剥夺了这个容错空间</strong>，所以必须在结果页内单独设计容错路径来补偿。目标：用户无需离开页面、无需重新构造 query，就能完成纠错。</div>
+    </div>
+
+    <h3>四个具体功能设计</h3>
+    <div class="grid-2">
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">① 内联结果切换器</div>
+        <div class="card-body">AI 答案底部常驻：<br>"不是您要找的？→ <span style="color:var(--accent2)">[SaySo 软件]</span> <span style="color:var(--text2)">[Say So 歌曲]</span> <span style="color:var(--text2)">[英语短语]</span>"<br><br>一次点击切换，不需要重新搜索。</div>
+      </div>
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">② 显式引用溯源</div>
+        <div class="card-body">AI 生成的每句话标注来源（类 Perplexity）。用户发现方向不对，可直接点击来源验证，而不是重新问 AI。</div>
+      </div>
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">③ 追问快捷键</div>
+        <div class="card-body">结果页内置预设 prompt：<br>"找的是软件？" / "想看歌词？" / "找官网？"<br><br>比用户自己想措辞快得多。</div>
+      </div>
+      <div class="card" style="font-size:13px;">
+        <div class="card-title">④ Session 上下文继承</div>
+        <div class="card-body">同一 session 内的搜索行为要被记住。10 分钟前搜过"AI语音工具"，当前搜"Sayso"时自动提高导航意图权重。</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">核心指标 <span>结果页内纠错率</span></div>
+      <div class="metric">核心指标 <span>session 内放弃率</span></div>
+      <div class="metric">目标 <span>无需离页完成纠错</span></div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <h2>四条策略的优先级逻辑</h2>
+  <div class="insight">
+    <div class="label">不能颠倒的顺序</div>
+    <strong>策略一（意图路由）</strong>是架构层，治本，一旦做对后续问题系统性改善，最优先投资。<br>
+    <strong>策略二（消歧 UI）</strong>是体验层，成本极低，但只能处理路由器没信心的边缘情况，不能替代策略一。<br>
+    <strong>策略三（信号反哺）</strong>是飞轮，需要前两条积累的用户行为数据才有原料，没有前两条是无米之炊。<br>
+    <strong>策略四（结果容错）</strong>是兜底，永远需要有，错误代价由产品设计决定。
+  </div>
+
+  <h2>度量体系：放弃 CTR，改用新指标</h2>
+  <p>AI 搜索直接给了答案，用户不点链接，CTR 归零不代表失败。需要建立新的度量体系：</p>
+  <table class="compare-table">
+    <tr><th>旧指标</th><th>为什么失效</th><th>新指标</th></tr>
+    <tr><td>点击率 CTR</td><td>AI 答案直接呈现，无链接可点</td><td>首屏意图命中率</td></tr>
+    <tr><td>页面 PV</td><td>无法反映用户是否拿到了答案</td><td>Session 内重搜率</td></tr>
+    <tr><td>停留时长</td><td>长时间停留可能是因为困惑</td><td>Query 修改率（误判信号）</td></tr>
+  </table>
+
+</div>
+
+<!-- ═══════════════ S5: 未来趋势 ═══════════════ -->
+<div id="s5" class="section">
+  <div class="sec-header">
+    <div class="sec-tag">05 · Future Trends</div>
+    <div class="sec-title">未来趋势：方向判断与新竞争维度</div>
+    <div class="sec-desc">给出明确的方向判断，以及 GEO 这个在 AI 时代正在形成的全新竞争维度。</div>
+  </div>
+
+  <h2>未来方向判断（明确结论，不模糊）</h2>
+
+  <div class="timeline">
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-time">短期（1—2年）</div>
+      <div class="tl-title">混合架构胜出</div>
+      <div class="tl-body">浏览器混合搜索（传统索引 + 意图路由 + AI 生成）更接近正确答案。原因：意图路由在<strong>入口处</strong>绕开了 LLM 偏见，导航意图直接穿透到传统索引，信息意图才触发 LLM。Bing、Arc、Chrome AI 走的是这条路。</div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-time">中期（2—4年）</div>
+      <div class="tl-title">纯 AI 搜索补齐意图识别精度</div>
+      <div class="tl-body">随着意图分类器持续迭代、信号反哺飞轮转起来，纯 AI 搜索产品（Perplexity、SearchGPT）的意图误判率会显著下降，逐步向混合架构靠拢。</div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-dot dim"></div>
+      <div class="tl-time">长期（4年+）</div>
+      <div class="tl-title">殊途同归</div>
+      <div class="tl-body">两条路在产品形态上趋同：都是意图路由在前，AI 生成在后，都保留传统索引作为导航意图的兜底。届时的"AI 搜索"已经内嵌了传统搜索的核心逻辑。</div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <div class="label">真正应该押注的</div>
+    不是某条赛道，而是<strong>"混合架构"这个设计模式</strong>。核心能力：在正确的时机，识别正确的意图，选择正确的机制，不替用户做不该替他做的最后一步判断。
+  </div>
+
+  <hr class="divider">
+
+  <h2>GEO：AI 时代正在形成的新竞争维度</h2>
+  <p>GEO（Generative Engine Optimization，生成引擎优化）是 SEO 在 AI 时代的进化形态，但逻辑完全不同：</p>
+
+  <table class="compare-table">
+    <tr><th>维度</th><th>传统 SEO</th><th>GEO（生成引擎优化）</th></tr>
+    <tr><td>核心问题</td><td>如何让排序算法选中我</td><td>如何让 LLM 在生成答案时引用我</td></tr>
+    <tr><td>竞争对象</td><td>搜索引擎排序算法</td><td>LLM 训练语料 + RAG 召回系统</td></tr>
+    <tr><td>核心手段</td><td>外链积累、行为信号、关键词</td><td>结构化内容、权威引用、Schema 标记</td></tr>
+    <tr><td>可见性体现</td><td>SERP 排名位置</td><td>AI 答案中的引用与提及次数</td></tr>
+    <tr><td>优化周期</td><td>持续实时，每天都在积累</td><td>依赖模型重训频率（月~季度）</td></tr>
+    <tr><td>反馈机制</td><td>有，排名变化可测量</td><td>弱，需主动在答案引擎里验证</td></tr>
+  </table>
+
+  <h3>GEO 的具体操作方向</h3>
+  <div class="grid-2">
+    <div class="card card-accent-gold">
+      <div class="card-title">Schema 结构化标记</div>
+      <div class="card-body">用 Schema.org 精确标记产品实体类型（SoftwareApplication、Product 等），让爬虫和训练数据采集时能准确识别"SaySo 是一个 AI 语音软件"而非模糊的品牌名。</div>
+    </div>
+    <div class="card card-accent-gold">
+      <div class="card-title">权威引用建设</div>
+      <div class="card-body">让行业媒体、技术博客、产品测评站引用你的产品。这些引用进入 LLM 训练语料，在"语音转文字工具"这类上下文里建立产品与品类的关联权重。</div>
+    </div>
+    <div class="card card-accent-gold">
+      <div class="card-title">答案引擎主动验证</div>
+      <div class="card-body">在 Perplexity、ChatGPT Search、Gemini 里主动搜索自己的产品名，验证被如何描述。发现偏差，针对性补充内容，这是当前能直接操作的 GEO 手段。</div>
+    </div>
+    <div class="card card-accent-gold">
+      <div class="card-title">RAG 友好的内容结构</div>
+      <div class="card-body">FAQ 格式、结构化的产品说明、清晰的实体消歧声明（"SaySo 是一款 AI 语音转文字工具，与歌曲 Say So 无关"）——这类内容在 RAG 召回时有更高的匹配概率。</div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <div class="label">SaySo 软件团队的现实处境</div>
+    SEO 做得再好，如果 LLM 训练语料里关于它的权威内容不够多，它在 AI 搜索时代依然是隐形的。这是一个全新的竞争维度，不做 GEO，等于在 AI 搜索流量的战场上没有出现。
+  </div>
+
+  <hr class="divider">
+
+  <h2>最终逻辑闭环</h2>
+
+  <div class="card" style="background:var(--surface2);border-color:var(--border2);">
+    <div class="card-body" style="font-size:14px;line-height:2;">
+      <div style="margin-bottom:16px;">
+        <span class="tag tag-red">问题</span>
+        AI 搜索用冻结的训练概率处理了一个需要实时信号的导航意图，方向从入口就错了
+      </div>
+      <div style="margin-bottom:16px;">
+        <span class="tag tag-blue">归因</span>
+        训练数据数量级压制 + 知识冻结无修正 + 过度自信无不确定表达 = 结构性缺陷，非偶发 bug
+      </div>
+      <div style="margin-bottom:16px;">
+        <span class="tag tag-purple">架构</span>
+        RAG 是离线强制召回，FC/MCP 是 LLM 主动调工具，两者都解决不了意图在入口就判断错的问题
+      </div>
+      <div style="margin-bottom:16px;">
+        <span class="tag tag-gold">策略</span>
+        意图路由（架构）→ 消歧 UI（体验）→ 信号反哺（飞轮）→ 结果容错（兜底）四层缺一不可
+      </div>
+      <div>
+        <span class="tag tag-teal">趋势</span>
+        混合架构短期胜出，两路中长期殊途同归；GEO 是 AI 时代必须布局的新竞争维度
+      </div>
+    </div>
+  </div>
+
+  <div class="insight" style="margin-top:24px;font-size:14px;">
+    <div class="label">终极命题</div>
+    搜索的终态不是"更聪明的 AI"，而是<strong>在正确的时机，用正确的机制，满足正确的意图</strong>。传统搜索用行为投票找路，AI 搜索用统计概率猜路，下一代搜索的胜负手是在毫秒级内识别意图，选对处理路径，不替用户做不该替他做的最后一步决定。智能不等于对用户意图的尊重——这才是这整个讨论的最底层结论。
+  </div>
+
+</div>
+
+</main>
+</div>
+
+<script>
+function show(id, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+  document.querySelector('.main').scrollTop = 0;
+}
+</script>
+</body>
+</html>
